@@ -6,6 +6,187 @@
     <title>Estudio Global - Login</title>
     <link rel="stylesheet" href="css/styles.css">
 </head>
+
+<!-- Firebase SDK Compat (Importante: usar las compat) -->
+<script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js"></script>
+
+<script>
+  // Tu configuración de Firebase (la que te dio Firebase)
+  const firebaseConfig = {
+    apiKey: "AIzaSyBfOn1sxQCsq5MjJX7GvwELcoTQl06PEVA",
+    authDomain: "estudio-global.firebaseapp.com",
+    projectId: "estudio-global",
+    storageBucket: "estudio-global.firebasestorage.app",
+    messagingSenderId: "930004933969",
+    appId: "1:930004933969:web:5f48afbdc408e9b3f14770",
+    measurementId: "G-VMRT5WVJRR"
+  };
+
+  // Inicializar Firebase
+  // Usamos compat para que funcione con el código que ya tienes
+  firebase.initializeApp(firebaseConfig);
+
+  // --- Funciones de Autenticación ---
+
+  // Función de login con Google
+  function googleLogin() {
+    console.log("Intentando login con Google...");
+    const provider = new firebase.auth.GoogleAuthProvider();
+    firebase.auth().signInWithPopup(provider)
+      .then((result) => {
+        console.log("Login con Google exitoso:", result.user);
+        const user = result.user;
+        localStorage.setItem('user', JSON.stringify({
+          username: user.displayName,
+          email: user.email,
+          uid: user.uid,
+          isLoggedIn: true
+        }));
+        alert(`¡Bienvenido, ${user.displayName}!`);
+        window.location.href = 'dashboard.html';
+      })
+      .catch((error) => {
+        console.error("Error en login con Google:", error);
+        // Mostrar mensaje más amigable al usuario
+        let mensaje = "Error desconocido al iniciar sesión con Google.";
+        if (error.code === 'auth/popup-closed-by-user') {
+          mensaje = "La ventana de Google fue cerrada. Por favor, inténtalo de nuevo.";
+        } else if (error.code) {
+            mensaje = `Error de autenticación (${error.code}): ${error.message}`;
+        }
+        alert(mensaje);
+      });
+  }
+
+  // Función de login con Facebook
+  function facebookLogin() {
+    console.log("Intentando login con Facebook...");
+    const provider = new firebase.auth.FacebookAuthProvider();
+    firebase.auth().signInWithPopup(provider)
+      .then((result) => {
+        console.log("Login con Facebook exitoso:", result.user);
+        const user = result.user;
+        localStorage.setItem('user', JSON.stringify({
+          username: user.displayName,
+          email: user.email,
+          uid: user.uid,
+          isLoggedIn: true
+        }));
+        alert(`¡Bienvenido, ${user.displayName}!`);
+        window.location.href = 'dashboard.html';
+      })
+      .catch((error) => {
+        console.error("Error en login con Facebook:", error);
+        // Mostrar mensaje más amigable al usuario
+        let mensaje = "Error desconocido al iniciar sesión con Facebook.";
+        if (error.code === 'auth/popup-closed-by-user') {
+          mensaje = "La ventana de Facebook fue cerrada. Por favor, inténtalo de nuevo.";
+        } else if (error.code === 'auth/account-exists-with-different-credential') {
+            mensaje = "Ya existe una cuenta con el mismo correo electrónico pero credenciales diferentes. Intenta iniciar sesión con un proveedor diferente.";
+        } else if (error.code) {
+            mensaje = `Error de autenticación (${error.code}): ${error.message}`;
+        }
+        alert(mensaje);
+      });
+  }
+
+  // --- Funciones específicas para register.html ---
+
+  // Solo se ejecuta en register.html
+  function initRegister() {
+    const registerForm = document.getElementById('registerForm');
+    
+    if (registerForm) {
+        console.log("Inicializando funcionalidad de registro...");
+        registerForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const username = document.getElementById('username').value.trim();
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+            const terms = document.getElementById('terms') ? document.getElementById('terms').checked : true; // Asumir true si no existe en login
+            
+            console.log("Intentando registro manual...");
+            // Validaciones básicas
+            if (!username || !email || !password || !confirmPassword) {
+                alert('Por favor completa todos los campos.');
+                return;
+            }
+            
+            if (password !== confirmPassword) {
+                alert('Las contraseñas no coinciden.');
+                return;
+            }
+            
+            if (password.length < 6) { // Firebase requiere mínimo 6
+                alert('La contraseña debe tener al menos 6 caracteres.');
+                return;
+            }
+            
+            if (!terms) {
+                alert('Debes aceptar los términos y condiciones.');
+                return;
+            }
+            
+            // Registro con Firebase Authentication
+            firebase.auth().createUserWithEmailAndPassword(email, password)
+                .then((userCredential) => {
+                    console.log("Registro exitoso:", userCredential.user);
+                    const user = userCredential.user;
+                    // Actualizar el perfil con el nombre de usuario
+                    return user.updateProfile({
+                        displayName: username
+                    });
+                })
+                .then(() => {
+                    // Obtener el usuario actualizado
+                    const user = firebase.auth().currentUser;
+                    localStorage.setItem('user', JSON.stringify({
+                        username: user.displayName,
+                        email: user.email,
+                        uid: user.uid,
+                        isLoggedIn: true
+                    }));
+                    alert('¡Registro exitoso! Bienvenido a Estudio Global.');
+                    window.location.href = 'dashboard.html';
+                })
+                .catch((error) => {
+                    console.error("Error en registro:", error);
+                    let mensaje = "Error desconocido durante el registro.";
+                    if (error.code === 'auth/email-already-in-use') {
+                        mensaje = "Este correo electrónico ya está registrado. Intenta iniciar sesión.";
+                    } else if (error.code === 'auth/invalid-email') {
+                        mensaje = "El formato del correo electrónico no es válido.";
+                    } else if (error.code === 'auth/weak-password') {
+                        mensaje = "La contraseña es muy débil. Debe tener al menos 6 caracteres.";
+                    } else if (error.code) {
+                        mensaje = `Error de registro (${error.code}): ${error.message}`;
+                    }
+                    alert(mensaje);
+                });
+        });
+    } else {
+        console.log("Formulario de registro no encontrado en esta página.");
+    }
+  }
+
+  // --- Inicialización general ---
+  document.addEventListener('DOMContentLoaded', function() {
+    console.log("DOM cargado. Inicializando...");
+    // Verificar si estamos en register.html para inicializar el registro
+    const currentPage = window.location.pathname.split('/').pop();
+    if (currentPage === 'register.html') {
+        initRegister();
+    }
+    
+    // Aquí también puedes inicializar otras funciones comunes si las hay
+    // Por ejemplo, verificar autenticación si fuera necesario en estas páginas
+    // checkAuth(); // Si tienes una función checkAuth definida
+  });
+</script>
+
 <body>
     <div class="login-container">
         <h1>🎓 Estudio Global</h1>
